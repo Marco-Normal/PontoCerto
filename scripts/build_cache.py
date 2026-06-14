@@ -173,6 +173,97 @@ def build_zoning(poly):
     return gdf[["zone_code", "zone_name", "geometry"]].copy()
 
 
+def build_properties(poly, pois_gdf, sectors_gdf, candidates_path, seed=42):
+    """Generate synthetic commercial property listings anchored to real OSM POI points.
+
+    For each candidate area: sample commercial POIs within its catchment,
+    anchor one synthetic listing per POI (6-12 per area), derive rent from
+    the area's real median income. Deterministic via fixed seed.
+
+    Returns a GeoDataFrame ready for to_parquet(), or None if inputs are missing.
+    """
+    import random
+    import json
+    import pandas as pd
+    from pontocerto.geo import make_point_metric, sector_weighted_attrs
+    from pontocerto.models import Candidate
+
+    if pois_gdf is None or sectors_gdf is None:
+        print("build_properties: missing pois or sectors, skipping.")
+        return None
+
+    candidates = [Candidate(**c) for c in json.loads(
+        Path(candidates_path).read_text(encoding="utf-8"))]
+
+    COMMERCIAL_CATS = {
+        "shop", "office", "cafe", "restaurant", "bar", "supermarket",
+        "convenience", "clothes", "bank", "pharmacy", "bakery",
+    }
+    TYPE_WEIGHTS = [("loja", 0.55), ("sala_comercial", 0.35), ("galpao", 0.10)]
+    SIZE_RANGES = {"loja": (30, 150), "sala_comercial": (25, 120), "galpao": (200, 1200)}
+
+    rng = random.Random(seed)
+    rows = []
+
+    for cand in candidates:
+        centre = make_point_metric(cand.lat, cand.lon)
+
+        # Real median income at this area centre
+        attrs = sector_weighted_attrs(sectors_gdf, centre, 600, ["median_income"])
+        base_income = attrs["median_income"] if attrs else 3500.0
+        base_per_m2 = 60.0 + base_income / 100.0   # R$130/m2 richest, ~R$95/m2 median
+
+        # Commercial POIs within catchment
+        comm = pois_gdf[pois_gdf["category"].isin(COMMERCIAL_CATS)].copy()
+        comm["_dist"] = comm.geometry.distance(centre)
+        nearby = comm[comm["_dist"] <= 800].sort_values("_dist")
+
+        if len(nearby) < 3:
+            nearby = comm.sort_values("_dist").head(12)
+        n = min(len(nearby), rng.randint(6, 12))
+        sample = nearby.head(n)
+
+        # Base street from candidates.json address (before first comma)
+        base_street = cand.address.split(",")[0].strip()
+
+        for i, (_, poi_row) in enumerate(sample.iterrows()):
+            prop_id = f"{cand.name.lower().replace(' ', '-').replace('/', '-')}-{i+1:02d}"
+            prop_type = rng.choices(
+                [t for t, _ in TYPE_WEIGHTS],
+                weights=[w for _, w in TYPE_WEIGHTS])[0]
+            lo, hi = SIZE_RANGES[prop_type]
+            size = round(rng.uniform(lo, hi), 1)
+            noise = rng.uniform(0.85, 1.15)
+            rent = round(base_per_m2 * size * noise, -1)  # round to nearest 10
+
+            import pyproj
+            transformer = pyproj.Transformer.from_crs(
+                "EPSG:31983", "EPSG:4326", always_xy=True)
+            lon_wgs, lat_wgs = transformer.transform(
+                poi_row.geometry.x, poi_row.geometry.y)
+            number = rng.randint(50, 3000)
+
+            rows.append({
+                "id": prop_id,
+                "area": cand.name,
+                "type": prop_type,
+                "address": f"{base_street}, {number}",
+                "lat": round(lat_wgs, 6),
+                "lon": round(lon_wgs, 6),
+                "size_m2": size,
+                "rent_brl": rent,
+                "rent_per_m2": int(rent / size),
+                "is_synthetic": True,
+                "geometry": poi_row.geometry,
+            })
+
+    if not rows:
+        return None
+    gdf = gpd.GeoDataFrame(rows, crs=METRIC)
+    print(f"build_properties: generated {len(gdf)} listings across {len(candidates)} areas")
+    return gdf
+
+
 def main():
     from pontocerto.obs import configure_logging, get_logger
     configure_logging()
@@ -182,7 +273,8 @@ def main():
     poly = ox.utils_geo.bbox_to_poly(BBOX[3], BBOX[1], BBOX[2], BBOX[0])
 
     log.info("build_cache.building_pois")
-    build_pois(poly).to_parquet(OUT / "pois.parquet")
+    pois_gdf = build_pois(poly)
+    pois_gdf.to_parquet(OUT / "pois.parquet")
 
     log.info("build_cache.building_transit")
     build_transit(poly).to_parquet(OUT / "transit.parquet")
@@ -191,7 +283,8 @@ def main():
     build_intersections(poly).to_parquet(OUT / "intersections.parquet")
 
     log.info("build_cache.building_sectors")
-    build_sectors(poly).to_parquet(OUT / "sectors.parquet")
+    sectors_gdf = build_sectors(poly)
+    sectors_gdf.to_parquet(OUT / "sectors.parquet")
 
     log.info("build_cache.building_zoning")
     zoning = build_zoning(poly)
@@ -200,6 +293,15 @@ def main():
         log.info("build_cache.zoning_done", extra={"fields": {"n_polygons": len(zoning)}})
     else:
         log.warning("build_cache.zoning_skipped")
+
+    log.info("build_cache.building_properties")
+    props = build_properties(poly, pois_gdf=pois_gdf, sectors_gdf=sectors_gdf,
+                             candidates_path="data/candidates.json")
+    if props is not None:
+        props.to_parquet(OUT / "properties.parquet")
+        log.info("build_cache.properties_done", extra={"fields": {"n_listings": len(props)}})
+    else:
+        log.warning("build_cache.properties_skipped")
 
     files = list(OUT.glob("*.parquet"))
     log.info("build_cache.done", extra={"fields": {"files": [f.name for f in files]}})
