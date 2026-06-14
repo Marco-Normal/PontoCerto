@@ -1,0 +1,20 @@
+services:
+  pontocerto:
+    build: .
+    ports:
+      - "8501:8501"
+    # API keys and LLM provider live in .env (never baked into the image)
+    # Copy .env.example → .env and fill in your keys before starting.
+    env_file:
+      - .env
+    volumes:
+      # Persist logs across container restarts
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3

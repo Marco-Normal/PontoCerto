@@ -1,0 +1,34 @@
+# Version control
+.git/
+.gitignore
+
+# Python environment (rebuilt inside the image by uv)
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Dev / tooling
+.opencode/
+token-optimizer/
+.superpowers/
+tests/
+docs/
+
+# Build scripts (data generation tools, not needed at runtime)
+scripts/
+
+# Raw source data (large; only needed to rebuild the cache, not to run the app)
+data/geosampa_raw/
+
+# Secrets (provided at runtime via env_file / environment variables)
+.env
+
+# Logs (generated at runtime, not source)
+logs/
+
+# SQLite session files
+*.db
+*.db-shm
+*.db-wal
