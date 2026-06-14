@@ -23,9 +23,18 @@ def _build_model(description: str, provider_name: str) -> ScoringModel:
     """Cache AI model per description + provider. Slider re-runs skip LLM."""
     return build_model_safe(get_provider(), description)
 
+@st.cache_data(show_spinner="Buscando imóveis…")
+def _rank_props(area_name: str, description: str, provider_name: str):
+    """Cache property rankings per (area, description, provider)."""
+    area = by_name[area_name]
+    # Re-derive model from cache so we don't close over a non-hashable
+    model = _build_model(description, provider_name)
+    return rank_properties(area, model, ds)
+
 ds, candidates = _data()
 by_name = {c.name: c for c in candidates}
 
+# ── Sidebar ────────────────────────────────────────────────────────────────────
 st.sidebar.title("PontoCerto")
 desc = st.sidebar.text_area("Descreva seu negócio",
                             "cafeteria artesanal onde profissionais possam trabalhar")
@@ -33,6 +42,7 @@ picked = st.sidebar.multiselect("Candidatos", list(by_name), default=list(by_nam
 radius = st.sidebar.slider("Raio de captação (m)", 150, 1500, 500, step=50)
 go = st.sidebar.button("Analisar", type="primary")
 
+# ── Compute & persist results in session state ─────────────────────────────────
 if go:
     if len(picked) < 2:
         st.warning("Escolha pelo menos 2 candidatos.")
@@ -55,6 +65,18 @@ if go:
     except Exception:
         verdict = f"{ranked[0].candidate.name} lidera ({ranked[0].composite:.0f}/100) para {model.business_type}."
 
+    st.session_state["results"] = {
+        "model": model, "ranked": ranked, "verdict": verdict, "desc": desc,
+    }
+
+# ── Render (survives map-click reruns via session state) ───────────────────────
+if "results" in st.session_state:
+    res = st.session_state["results"]
+    model: ScoringModel = res["model"]
+    ranked = res["ranked"]
+    verdict: str = res["verdict"]
+    desc: str = res["desc"]
+
     p = model.target_persona
     st.info(f"🧠 **Como a IA leu seu negócio** — {p.summary}  ·  raio {model.catchment_radius_m} m")
     if model.rationale:
@@ -68,19 +90,31 @@ if go:
     hint = competition_hint(model)
     left, right = st.columns([1.2, 1])
     with left:
+        # Pre-round scores — pydeck tooltips don't support Python format specs
         rows = [{"name": s.candidate.name, "lat": s.candidate.lat, "lon": s.candidate.lon,
-                 "score": s.composite, "rank": i + 1} for i, s in enumerate(ranked)]
-        layer = pdk.Layer("ScatterplotLayer", rows, get_position="[lon, lat]",
+                 "score": round(s.composite), "rank": i + 1} for i, s in enumerate(ranked)]
+        layer = pdk.Layer("ScatterplotLayer", rows, id="areas-layer",
+                          get_position="[lon, lat]",
                           get_radius="200 + score*4", get_fill_color="[20, 120+score, 80]",
                           pickable=True)
         view = pdk.ViewState(latitude=rows[0]["lat"], longitude=rows[0]["lon"], zoom=11)
-        st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view,
-                                 tooltip={"text": "#{rank} {name}\n{score}"}))
+        area_event = st.pydeck_chart(
+            pdk.Deck(layers=[layer], initial_view_state=view,
+                     tooltip={"text": "#{rank} {name}\nNota: {score}\nClique para ver imóveis"}),
+            on_select="rerun",
+            selection_mode="single-object",
+            key="area_map")
+
+        # Extract clicked area name (if any)
+        clicked_area: str | None = None
+        if area_event and area_event.selection and area_event.selection.objects:
+            objs = area_event.selection.objects.get("areas-layer", [])
+            if objs:
+                clicked_area = objs[0].get("name")
+
     with right:
         for i, s in enumerate(ranked):
             st.markdown(f"**{i + 1} · {s.candidate.name}** — {s.composite:.0f}/100")
-
-            # Zoning badge (only shown when zoning data is loaded)
             if s.zoning:
                 f_val = s.zoning.feasibility
                 color = {"permitido": "#2d7d2d", "restrito": "#b36a00",
@@ -91,7 +125,6 @@ if go:
                     f'🏙 {s.zoning.zone_code} · {f_val}</span>',
                     unsafe_allow_html=True)
                 st.caption(f"{s.zoning.zone_name} — {ZONING_DISCLAIMER}")
-
             st.progress(min(1.0, s.signals.footfall / 100), text=f"Fluxo {s.signals.footfall:.0f}")
             st.progress(min(1.0, s.signals.demographics / 100), text=f"Demografia {s.signals.demographics:.0f}")
             st.progress(min(1.0, s.signals.competition / 100),
@@ -104,24 +137,27 @@ if go:
         st.divider()
         st.subheader("🏢 Explorar imóveis")
         area_names = [s.candidate.name for s in ranked]
+
+        # Determine default: clicked area from map takes priority over selectbox
+        default_idx = area_names.index(clicked_area) if clicked_area in area_names else 0
+        if clicked_area:
+            st.caption(f"📍 Área selecionada no mapa: **{clicked_area}**")
+
         selected_area_name = st.selectbox(
             "Ver imóveis disponíveis em:", area_names,
-            help="Selecione uma área para ver imóveis comerciais sintéticos nela")
+            index=default_idx,
+            help="Selecione uma área ou clique num ponto do mapa acima")
+
+        prop_ranked = _rank_props(selected_area_name, desc, config.llm_provider())
         selected_area = by_name[selected_area_name]
-
-        @st.cache_data(show_spinner="Buscando imóveis…")
-        def _rank_props(area_name: str, description: str):
-            return rank_properties(by_name[area_name], model, ds)
-
-        prop_ranked = _rank_props(selected_area_name, desc)
 
         if not prop_ranked:
             st.info("Nenhum imóvel sintético nesta área.")
         else:
-            # Zoomed map with numbered pins
+            # Zoomed map with numbered pins — pre-round score for tooltip
             prop_rows = [{"rank": i + 1, "name": p.property.address,
                           "lat": p.property.lat, "lon": p.property.lon,
-                          "score": p.composite}
+                          "score": round(p.composite)}
                          for i, p in enumerate(prop_ranked)]
             player = pdk.Layer("ScatterplotLayer", prop_rows, get_position="[lon, lat]",
                                get_radius=60, get_fill_color="[255, 140, 0, 220]",
@@ -129,7 +165,7 @@ if go:
             pview = pdk.ViewState(latitude=selected_area.lat, longitude=selected_area.lon,
                                   zoom=14)
             st.pydeck_chart(pdk.Deck(layers=[player], initial_view_state=pview,
-                                     tooltip={"text": "#{rank} {name}\nscore: {score:.0f}"}))
+                                     tooltip={"text": "#{rank} {name}\nNota: {score}"}))
 
             # Score-led property cards (style A)
             for i, sp in enumerate(prop_ranked):
