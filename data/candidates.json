@@ -1,0 +1,8 @@
+[
+  {"name": "Faria Lima",    "lat": -23.5672, "lon": -46.6936, "address": "Av. Brigadeiro Faria Lima"},
+  {"name": "Vila Madalena", "lat": -23.5546, "lon": -46.6896, "address": "R. Aspicuelta"},
+  {"name": "Tatuapé",       "lat": -23.5402, "lon": -46.5760, "address": "R. Tuiuti"},
+  {"name": "Pinheiros",     "lat": -23.5650, "lon": -46.7020, "address": "R. dos Pinheiros"},
+  {"name": "Moema",         "lat": -23.5980, "lon": -46.6630, "address": "Av. Ibirapuera"},
+  {"name": "Santana",       "lat": -23.5050, "lon": -46.6280, "address": "R. Voluntários da Pátria"}
+]

@@ -1,0 +1,36 @@
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import geopandas as gpd
+
+from .geo import METRIC_CRS
+from .models import Candidate
+
+
+@dataclass
+class Dataset:
+    pois: gpd.GeoDataFrame          # columns: category, geometry (Point), metric CRS
+    sectors: gpd.GeoDataFrame       # columns: pop_density, median_income, median_age, geometry (Polygon)
+    transit: gpd.GeoDataFrame       # geometry (Point)
+    intersections: gpd.GeoDataFrame # geometry (Point)
+
+
+def load_candidates(path: str | Path) -> list[Candidate]:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return [Candidate(**c) for c in data]
+
+
+def _read(path: Path) -> gpd.GeoDataFrame:
+    gdf = gpd.read_parquet(path)
+    return gdf.to_crs(METRIC_CRS) if gdf.crs and str(gdf.crs) != METRIC_CRS else gdf
+
+
+def load_dataset(cache_dir: str | Path) -> Dataset:
+    d = Path(cache_dir)
+    return Dataset(
+        pois=_read(d / "pois.parquet"),
+        sectors=_read(d / "sectors.parquet"),
+        transit=_read(d / "transit.parquet"),
+        intersections=_read(d / "intersections.parquet"),
+    )
