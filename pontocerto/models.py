@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, field_validator
 
 WEIGHT_KEYS = ("footfall", "demographics", "competition", "context_fit")
 
