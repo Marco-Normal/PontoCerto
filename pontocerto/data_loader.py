@@ -14,6 +14,7 @@ class Dataset:
     sectors: gpd.GeoDataFrame       # columns: pop_density, median_income, median_age, geometry (Polygon)
     transit: gpd.GeoDataFrame       # geometry (Point)
     intersections: gpd.GeoDataFrame # geometry (Point)
+    zoning: gpd.GeoDataFrame | None = None  # zone polygons: zone_code, zone_name, geometry
 
 
 def load_candidates(path: str | Path) -> list[Candidate]:
@@ -29,9 +30,11 @@ def _read(path: Path) -> gpd.GeoDataFrame:
 
 def load_dataset(cache_dir: str | Path) -> Dataset:
     d = Path(cache_dir)
+    zoning_path = d / "zoning.parquet"
     return Dataset(
         pois=_read(d / "pois.parquet"),
         sectors=_read(d / "sectors.parquet"),
         transit=_read(d / "transit.parquet"),
         intersections=_read(d / "intersections.parquet"),
+        zoning=_read(zoning_path) if zoning_path.exists() else None,
     )

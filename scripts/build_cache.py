@@ -30,6 +30,9 @@ BBOX = (-46.80, -23.68, -46.49, -23.46)  # (W, S, E, N)
 
 METRIC = "EPSG:31983"
 
+GEOSAMPA_RAW = Path("data/geosampa_raw")
+ZONING_SHP = GEOSAMPA_RAW / "perimetro_zona_lei_18177_24.shp"
+
 # POI tags — amenity + shop + office (original) plus tourism and leisure
 # for richer context_fit scoring (restaurants near tourist zones, gyms
 # near leisure clusters, etc.).
@@ -109,6 +112,29 @@ def build_sectors():
     return sectors[cols].fillna({"median_income": 3500.0, "median_age": 35.0})
 
 
+def build_zoning(poly):
+    """Read SP official LPUOS zoning shapefile (Lei 18.177/2024), clip to bbox.
+    Returns None if shapefile not found (so the rest of build_cache still works).
+    """
+    from pyogrio import read_dataframe
+    if not ZONING_SHP.exists():
+        print(f"Zoning shapefile not found at {ZONING_SHP}, skipping.")
+        return None
+    # bbox filter: pyogrio accepts (minx, miny, maxx, maxy) in the file's own CRS
+    # File CRS is EPSG:31983 but poly is in WGS84; convert bounds
+    import pyproj
+    transformer = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:31983", always_xy=True)
+    minx, miny = transformer.transform(poly.bounds[0], poly.bounds[1])
+    maxx, maxy = transformer.transform(poly.bounds[2], poly.bounds[3])
+    gdf = read_dataframe(
+        str(ZONING_SHP),
+        columns=["cd_zoneame", "tx_zoneame"],
+        bbox=(minx, miny, maxx, maxy),
+    )
+    gdf = gdf.rename(columns={"cd_zoneame": "zone_code", "tx_zoneame": "zone_name"})
+    return gdf[["zone_code", "zone_name", "geometry"]].copy()
+
+
 def main():
     from pontocerto.obs import configure_logging, get_logger
     configure_logging()
@@ -128,6 +154,14 @@ def main():
 
     log.info("build_cache.building_sectors")
     build_sectors().to_parquet(OUT / "sectors.parquet")
+
+    log.info("build_cache.building_zoning")
+    zoning = build_zoning(poly)
+    if zoning is not None:
+        zoning.to_parquet(OUT / "zoning.parquet")
+        log.info("build_cache.zoning_done", extra={"fields": {"n_polygons": len(zoning)}})
+    else:
+        log.warning("build_cache.zoning_skipped")
 
     files = list(OUT.glob("*.parquet"))
     log.info("build_cache.done", extra={"fields": {"files": [f.name for f in files]}})
