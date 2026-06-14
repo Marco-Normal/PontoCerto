@@ -19,6 +19,7 @@ class MockProvider:
                 weights={"footfall": 0.30, "demographics": 0.25, "competition": 0.15, "context_fit": 0.30},
                 category_keywords=["cafe", "coffee_shop", "cafeteria"],
                 context_categories=["office", "coworking", "bank", "university"],
+                zoning_intensity="media",
                 rationale="Café depende de fluxo e renda; aglomeração de cafés sinaliza demanda "
                           "(efeito de polo). Concorrência = demand porque rua de cafés atrai mais público.")
 
@@ -30,6 +31,7 @@ class MockProvider:
                 weights={"footfall": 0.30, "demographics": 0.20, "competition": 0.15, "context_fit": 0.35},
                 category_keywords=["clothes", "boutique", "fashion"],
                 context_categories=["mall", "department_store", "clothes", "shoes", "jewelry"],
+                zoning_intensity="media",
                 rationale="Varejo de moda se beneficia de polos comerciais; lojas similares por perto "
                           "atraem quem quer comparar preços (demand).")
 
@@ -42,6 +44,7 @@ class MockProvider:
                 weights={"footfall": 0.35, "demographics": 0.20, "competition": 0.15, "context_fit": 0.30},
                 category_keywords=["restaurant", "fast_food", "cafe"],
                 context_categories=["office", "tourism", "attraction", "hotel", "theatre"],
+                zoning_intensity="media",
                 rationale="Restaurantes prosperam em corredores gastronômicos; fluxo de escritórios e turistas "
                           "são os melhores clientes. Concorrência sinaliza polo de gastronomia (demand).")
 
@@ -54,6 +57,7 @@ class MockProvider:
                 weights={"footfall": 0.20, "demographics": 0.30, "competition": 0.25, "context_fit": 0.25},
                 category_keywords=["gym", "fitness_centre", "sports_centre"],
                 context_categories=["residential", "park", "leisure", "sports_centre"],
+                zoning_intensity="media",
                 rationale="Academia depende de fidelidade de bairro: raio maior, concorrência é saturação "
                           "(threat). Perfil demográfico e área com lazer/esporte pesam mais.")
 
@@ -65,6 +69,7 @@ class MockProvider:
                 weights={"footfall": 0.30, "demographics": 0.35, "competition": 0.25, "context_fit": 0.10},
                 category_keywords=["pharmacy", "chemist"],
                 context_categories=["clinic", "hospital", "doctors", "residential"],
+                zoning_intensity="baixa",
                 rationale="Farmácia serve moradores do entorno imediato; concorrência próxima divide a clientela "
                           "(threat). Alta densidade residencial e infraestrutura de saúde são ideais.")
 
@@ -77,6 +82,7 @@ class MockProvider:
                 weights={"footfall": 0.30, "demographics": 0.30, "competition": 0.25, "context_fit": 0.15},
                 category_keywords=["bakery", "confectionery", "pastry"],
                 context_categories=["residential", "school", "park"],
+                zoning_intensity="baixa",
                 rationale="Padaria serve o bairro imediato; outra padaria a 300 m é concorrência direta "
                           "(threat). Raio pequeno e densidade residencial são o que importa.")
 
@@ -87,6 +93,7 @@ class MockProvider:
             catchment_radius_m=500,
             weights={"footfall": 0.35, "demographics": 0.30, "competition": 0.20, "context_fit": 0.15},
             category_keywords=[], context_categories=["marketplace"],
+            zoning_intensity="media",
             rationale="Categoria não reconhecida: pesos padrão priorizando fluxo e demografia. "
                       "Use a versão com IA real para um modelo mais preciso.")
 

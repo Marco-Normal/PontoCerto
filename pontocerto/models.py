@@ -24,6 +24,7 @@ class ScoringModel(BaseModel):
     category_keywords: list[str]
     context_categories: list[str]
     rationale: str = ""
+    zoning_intensity: Literal["baixa", "media", "alta"] = "media"
 
     @field_validator("catchment_radius_m")
     @classmethod
