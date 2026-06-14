@@ -223,9 +223,13 @@ def build_properties(_poly, pois_gdf, sectors_gdf, candidates_path, seed=42):
         nearby = comm[comm["_dist"] <= 800].sort_values("_dist")
 
         if len(nearby) < 3:
-            nearby = comm.sort_values("_dist").head(12)
+            nearby = comm.sort_values("_dist").head(40)  # fallback: any nearby POIs
         n = min(len(nearby), rng.randint(6, 12))
-        sample = nearby.head(n)
+        # Randomly sample across the full catchment so properties spread out.
+        # Previously used head(n) which always picked the n closest — causing
+        # all listings to cluster within metres of the candidate centre point.
+        idx = rng.sample(range(len(nearby)), n)
+        sample = nearby.iloc[sorted(idx)]
 
         # Base street from candidates.json address (before first comma)
         base_street = cand.address.split(",")[0].strip()
