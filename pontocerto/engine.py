@@ -14,6 +14,8 @@ def normalize_minmax(values: list[float]) -> list[float]:
 
 
 def _closeness(value: float, target: float) -> float:
+    if target == 0.0:
+        return 100.0
     return max(0.0, 1.0 - abs(value - target) / target) * 100.0
 
 
