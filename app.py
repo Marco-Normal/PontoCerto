@@ -338,6 +338,16 @@ if "results" in st.session_state:
                         f"R\\$ **{p.rent_brl:,.0f}**/mês · "
                         f"{p.size_m2:.0f} m² · "
                         f"R\\$ {p.rent_per_m2}/m²")
+                    # ── Why this property ranks here ──────────────────────────
+                    with st.expander("📊 Por que esta nota?"):
+                        st.progress(min(1.0, sp.signals.footfall / 100),
+                                    text=f"Fluxo {sp.signals.footfall:.0f}")
+                        st.progress(min(1.0, sp.signals.demographics / 100),
+                                    text=f"Demografia {sp.signals.demographics:.0f}")
+                        st.progress(min(1.0, sp.signals.competition / 100),
+                                    text=f"Concorrência ({hint}) {sp.signals.competition:.0f}")
+                        st.progress(min(1.0, sp.signals.context_fit / 100),
+                                    text=f"Contexto {sp.signals.context_fit:.0f}")
                 st.divider()
 
             st.caption(
