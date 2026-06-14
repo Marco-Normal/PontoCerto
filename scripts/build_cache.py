@@ -60,12 +60,18 @@ def build_sectors():
     return sectors[cols].fillna({"median_income": 3500.0, "median_age": 35.0})
 
 def main():
+    from pontocerto.obs import configure_logging, get_logger
+    configure_logging()
+    log = get_logger(__name__)
+    log.info("build_cache.start", extra={"fields": {"bbox": BBOX}})
     poly = ox.utils_geo.bbox_to_poly(BBOX[3], BBOX[1], BBOX[2], BBOX[0])
     build_pois(poly).to_parquet(OUT / "pois.parquet")
     build_transit(poly).to_parquet(OUT / "transit.parquet")
     build_intersections(poly).to_parquet(OUT / "intersections.parquet")
     build_sectors().to_parquet(OUT / "sectors.parquet")
-    print("Wrote", list(OUT.glob("*.parquet")))
+    files = list(OUT.glob("*.parquet"))
+    log.info("build_cache.done", extra={"fields": {"files": [f.name for f in files]}})
+    print("Wrote", files)
 
 if __name__ == "__main__":
     main()

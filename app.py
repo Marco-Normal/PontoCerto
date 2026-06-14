@@ -7,8 +7,10 @@ from pontocerto.providers.factory import get_provider
 from pontocerto.defaults import build_model_safe
 from pontocerto.engine import score_candidates
 from pontocerto.models import ScoringModel
+from pontocerto.obs import configure_logging
 
 load_dotenv()
+configure_logging()
 st.set_page_config(page_title="PontoCerto", layout="wide")
 
 @st.cache_resource

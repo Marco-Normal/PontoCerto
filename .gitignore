@@ -28,3 +28,6 @@ build/
 
 # uv managed venv (replacing old .venv)
 .venv/
+
+# Logs
+logs/

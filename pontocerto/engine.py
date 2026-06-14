@@ -1,6 +1,9 @@
 from .models import Candidate, ScoringModel, SignalScores, ScoredCandidate, WEIGHT_KEYS
 from .data_loader import Dataset
 from .geo import make_point_metric, count_points_within, sector_weighted_attrs
+from .obs import get_logger
+
+log = get_logger(__name__)
 
 _INCOME_TARGET = {"baixa": 1500.0, "media": 3500.0, "media_alta": 7000.0, "alta": 15000.0}
 _DENSITY_TARGET = {"baixa": 3000.0, "media": 9000.0, "alta": 18000.0}
@@ -61,7 +64,20 @@ def score_candidates(candidates: list[Candidate], model: ScoringModel, ds: Datas
                                competition=competition, context_fit=nctx[i])
         sv = signals.model_dump()
         contributions = {k: model.weights[k] * sv[k] for k in WEIGHT_KEYS}
+        composite = sum(contributions.values())
+        log.debug("score.candidate", extra={"fields": {
+            "name": cand.name,
+            "footfall": round(footfall, 1),
+            "demographics": round(raw[i]["demo"], 1),
+            "competition": round(competition, 1),
+            "context_fit": round(nctx[i], 1),
+            "composite": round(composite, 1),
+        }})
         out.append(ScoredCandidate(candidate=cand, signals=signals,
-                                   contributions=contributions,
-                                   composite=sum(contributions.values())))
-    return sorted(out, key=lambda s: s.composite, reverse=True)
+                                   contributions=contributions, composite=composite))
+    ranked = sorted(out, key=lambda s: s.composite, reverse=True)
+    log.info("score.ranking", extra={"fields": {
+        "radius_m": R,
+        "order": [{"name": s.candidate.name, "composite": round(s.composite, 1)} for s in ranked],
+    }})
+    return ranked
