@@ -45,8 +45,8 @@ New small-business owners choose where to open mostly by gut. Real site-selectio
 
 ```bash
 # 1. Clone and copy env template
-git clone <repo>
-cd pontocerto
+git clone https://github.com/Marco-Normal/PontoCerto
+cd PontoCerto
 cp .env.example .env   # optionally add your GEMINI_API_KEY or ANTHROPIC_API_KEY
 
 # 2. Build and run
