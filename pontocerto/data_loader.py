@@ -15,6 +15,7 @@ class Dataset:
     transit: gpd.GeoDataFrame       # geometry (Point)
     intersections: gpd.GeoDataFrame # geometry (Point)
     zoning: gpd.GeoDataFrame | None = None  # zone polygons: zone_code, zone_name, geometry
+    properties: gpd.GeoDataFrame | None = None  # synthetic/real property listings per area
 
 
 def load_candidates(path: str | Path) -> list[Candidate]:
