@@ -1,0 +1,31 @@
+from pontocerto import config
+
+
+def test_llm_provider_default(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    assert config.llm_provider() == "mock"
+
+
+def test_llm_provider_lowercased(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "Anthropic")
+    assert config.llm_provider() == "anthropic"
+
+
+def test_anthropic_key_none_when_unset(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert config.anthropic_api_key() is None
+
+
+def test_anthropic_key_read_from_env(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    assert config.anthropic_api_key() == "sk-test"
+
+
+def test_anthropic_model_default(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
+    assert config.anthropic_model() == "claude-3-5-sonnet-20241022"
+
+
+def test_log_level_default(monkeypatch):
+    monkeypatch.delenv("LOG_LEVEL", raising=False)
+    assert config.log_level() == "INFO"

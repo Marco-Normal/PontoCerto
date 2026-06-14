@@ -1,4 +1,3 @@
-import os
 from ..models import ScoringModel, ScoredCandidate
 
 _TOOL = {
@@ -41,14 +40,23 @@ _SYSTEM = (
     "quatro sinais (footfall, demographics, competition, context_fit; somando ~1.0), se a "
     "concorrência próxima é ameaça (threat) ou sinal de demanda (demand), palavras-chave da "
     "mesma categoria (category_keywords) e categorias de POIs que indicam o tipo de área ideal "
-    "(context_categories). Use tags do OpenStreetMap quando possível."
+    "(context_categories). Use tags do OpenStreetMap quando possível. No campo rationale, "
+    "explique em linguagem simples por que estes pesos foram escolhidos e, em especial, por que "
+    "a concorrência próxima é tratada como ameaça (threat) ou como demanda (demand) para este "
+    "negócio."
 )
 
 class AnthropicProvider:
     def __init__(self):
         from anthropic import Anthropic
-        self.client = Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
-        self.model = os.environ.get("ANTHROPIC_MODEL", "claude-3-5-sonnet-20241022")
+        from ..config import anthropic_api_key, anthropic_model
+        key = anthropic_api_key()
+        if not key:
+            raise RuntimeError(
+                "ANTHROPIC_API_KEY não definido. Defina no arquivo .env "
+                "(veja .env.example) ou exporte a variável de ambiente.")
+        self.client = Anthropic(api_key=key)
+        self.model = anthropic_model()
 
     def build_model(self, description: str) -> ScoringModel:
         resp = self.client.messages.create(

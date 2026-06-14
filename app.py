@@ -1,15 +1,14 @@
-import os
 import streamlit as st
 import pydeck as pdk
-from dotenv import load_dotenv
+from pontocerto import config  # loads .env on import
 from pontocerto.data_loader import load_dataset, load_candidates
 from pontocerto.providers.factory import get_provider
 from pontocerto.defaults import build_model_safe
 from pontocerto.engine import score_candidates
 from pontocerto.models import ScoringModel
 from pontocerto.obs import configure_logging
+from pontocerto.explain import explain_signals, competition_hint, SCORE_NOTE
 
-load_dotenv()
 configure_logging()
 st.set_page_config(page_title="PontoCerto", layout="wide")
 
@@ -37,8 +36,7 @@ if go:
         st.warning("Escolha pelo menos 2 candidatos.")
         st.stop()
     chosen = [by_name[n] for n in picked]
-    provider_name = os.environ.get("LLM_PROVIDER", "mock")
-    model = _build_model(desc, provider_name)
+    model = _build_model(desc, config.llm_provider())
     model = model.model_copy(update={"catchment_radius_m": int(radius)})
     ranked = score_candidates(chosen, model, ds)
     try:
@@ -47,10 +45,16 @@ if go:
         verdict = f"{ranked[0].candidate.name} lidera ({ranked[0].composite:.0f}/100) para {model.business_type}."
 
     p = model.target_persona
-    st.info(f"🧠 **Como a IA leu seu negócio** — {p.summary}  ·  raio {model.catchment_radius_m} m  "
-            f"·  concorrência = {model.competition_stance}")
-    st.caption("Pesos: " + " · ".join(f"{k} {int(v*100)}%" for k, v in model.weights.items()))
+    st.info(f"🧠 **Como a IA leu seu negócio** — {p.summary}  ·  raio {model.catchment_radius_m} m")
+    if model.rationale:
+        st.caption(f"**Por que estes pesos:** {model.rationale}")
+    st.caption("Pesos: " + " · ".join(f"{k} {int(v * 100)}%" for k, v in model.weights.items()))
+    st.caption(SCORE_NOTE)
+    with st.expander("ℹ️ O que cada nota significa"):
+        for text in explain_signals(model).values():
+            st.markdown(f"- {text}")
 
+    hint = competition_hint(model)
     left, right = st.columns([1.2, 1])
     with left:
         rows = [{"name": s.candidate.name, "lat": s.candidate.lat, "lon": s.candidate.lon,
@@ -63,10 +67,11 @@ if go:
                                  tooltip={"text": "#{rank} {name}\n{score}"}))
     with right:
         for i, s in enumerate(ranked):
-            st.markdown(f"**{i+1} · {s.candidate.name}** — {s.composite:.0f}/100")
+            st.markdown(f"**{i + 1} · {s.candidate.name}** — {s.composite:.0f}/100")
             st.progress(min(1.0, s.signals.footfall / 100), text=f"Fluxo {s.signals.footfall:.0f}")
             st.progress(min(1.0, s.signals.demographics / 100), text=f"Demografia {s.signals.demographics:.0f}")
-            st.progress(min(1.0, s.signals.competition / 100), text=f"Concorrência {s.signals.competition:.0f}")
+            st.progress(min(1.0, s.signals.competition / 100),
+                        text=f"Concorrência ({hint}) {s.signals.competition:.0f}")
             st.progress(min(1.0, s.signals.context_fit / 100), text=f"Contexto {s.signals.context_fit:.0f}")
     st.success(f"**Veredito:** {verdict}")
 else:

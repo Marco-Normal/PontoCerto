@@ -66,7 +66,8 @@ def configure_logging(level: str | None = None,
     if _configured and not force:
         return logger
 
-    logger.setLevel(level or os.environ.get("LOG_LEVEL", "INFO"))
+    from .config import log_level
+    logger.setLevel(level or log_level())
     logger.handlers.clear()
 
     console = logging.StreamHandler()
