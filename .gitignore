@@ -32,3 +32,7 @@ build/
 
 # Logs
 logs/
+
+# OpenCode tooling
+.opencode/
+token-optimizer/
