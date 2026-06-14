@@ -17,7 +17,7 @@ from .models import Candidate, ScoringModel, SignalScores
 from .data_loader import Dataset
 from .engine import score_candidates
 from .geo import make_point_metric
-from .zoning import ZoningAssessment
+from .zoning import ZoningAssessment, assess_zoning
 
 # ── types ─────────────────────────────────────────────────────────────────────
 
@@ -109,7 +109,6 @@ def rank_properties(
         sc = by_id[p.id]
         az: ZoningAssessment | None = None
         if ds.zoning is not None:
-            from .zoning import assess_zoning
             az = assess_zoning(
                 make_point_metric(p.lat, p.lon),
                 ds.zoning,
