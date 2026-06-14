@@ -11,6 +11,7 @@ from pontocerto.obs import configure_logging
 from pontocerto.explain import explain_signals, competition_hint, SCORE_NOTE
 from pontocerto.zoning import DISCLAIMER as ZONING_DISCLAIMER
 from pontocerto.properties import rank_properties
+from pontocerto.report import generate_html_report
 
 configure_logging()
 st.set_page_config(page_title="PontoCerto", layout="wide")
@@ -35,16 +36,30 @@ def _rank_props(area_name: str, description: str, provider_name: str):
 ds, candidates = _data()
 by_name = {c.name: c for c in candidates}
 
+# ── URL query-param defaults (shareable links) ────────────────────────────────
+_qp = st.query_params
+_qp_desc   = _qp.get("desc", "")
+_qp_areas  = [a.strip() for a in _qp.get("areas", "").split(",")
+              if a.strip() in by_name]
+_qp_radius = int(_qp.get("radius", 0)) or 0
+if _qp_desc and len(_qp_areas) >= 2 and "results" not in st.session_state:
+    st.session_state["_autorun"] = True
+
 # ── Sidebar ────────────────────────────────────────────────────────────────────
 st.sidebar.title("PontoCerto")
-desc = st.sidebar.text_area("Descreva seu negócio",
-                            "cafeteria artesanal onde profissionais possam trabalhar")
-picked = st.sidebar.multiselect("Candidatos", list(by_name), default=list(by_name)[:3])
-radius = st.sidebar.slider("Raio de captação (m)", 150, 1500, 500, step=50)
+desc = st.sidebar.text_area(
+    "Descreva seu negócio",
+    value=_qp_desc or "cafeteria artesanal onde profissionais possam trabalhar")
+picked = st.sidebar.multiselect(
+    "Candidatos", list(by_name),
+    default=_qp_areas if _qp_areas else list(by_name)[:3])
+radius = st.sidebar.slider(
+    "Raio de captação (m)", 150, 1500,
+    value=_qp_radius if 150 <= _qp_radius <= 1500 else 500, step=50)
 go = st.sidebar.button("Analisar", type="primary")
 
 # ── Compute & persist results in session state ─────────────────────────────────
-if go:
+if go or st.session_state.pop("_autorun", False):
     if len(picked) < 2:
         st.warning("Escolha pelo menos 2 candidatos.")
         st.stop()
@@ -69,6 +84,10 @@ if go:
     st.session_state["results"] = {
         "model": model, "ranked": ranked, "verdict": verdict, "desc": desc,
     }
+    # Write inputs to URL so this analysis is shareable
+    st.query_params["desc"] = desc
+    st.query_params["areas"] = ",".join(picked)
+    st.query_params["radius"] = str(radius)
 
 # ── Render (survives map-click reruns via session state) ───────────────────────
 if "results" in st.session_state:
@@ -247,5 +266,32 @@ if "results" in st.session_state:
             }, 120);
             </script>
             """, height=0)
+
+    # ── Export / Share ─────────────────────────────────────────────────────────
+    st.divider()
+    with st.expander("📤 Exportar / Compartilhar"):
+        st.caption(
+            "**Compartilhar:** copie a URL do seu navegador — ela já contém "
+            "os parâmetros desta análise e abrirá os mesmos resultados.")
+
+        _sel_area = st.session_state.get("selected_prop_area")
+        _prop_data = None
+        if _sel_area and ds.properties is not None:
+            _prop_data = _rank_props(_sel_area, desc, config.llm_provider())
+
+        _html = generate_html_report(
+            description=desc,
+            model=model,
+            ranked=ranked,
+            verdict=verdict,
+            selected_area=_sel_area,
+            prop_ranked=_prop_data,
+        )
+        st.download_button(
+            label="⬇ Baixar relatório HTML",
+            data=_html.encode("utf-8"),
+            file_name=f"pontocerto-{model.business_type.replace(' ', '-')}.html",
+            mime="text/html",
+        )
 else:
     st.write("Descreva o negócio, escolha 2–4 candidatos e clique **Analisar**.")
