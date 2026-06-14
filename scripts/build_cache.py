@@ -5,10 +5,12 @@ Requires: osmnx, geobr, geopandas. Hits OSM + IBGE; not for stage use.
 
 Data sources used:
   - OpenStreetMap (via osmnx): POIs, transit, street network
-  - IBGE Census 2010 (via geobr): census sectors with demographics
+  - Geosampa densidade_demografica.shp (PMSP/SMUL, 2022): census sectors
+    with real population density (qt_habitan) and IPVS vulnerability index
+    (cd_indice_) used as income proxy via pontocerto.demographics
+  - IBGE Census 2010 via geobr: fallback if Geosampa shapefile is absent
 
 Noted future free sources (not yet integrated):
-  - Geosampa (prefeitura.sp.gov.br): zoning + commercial estab. data (shapefile downloads)
   - CNPJ Register (dados.rfb.gov.br/CNPJ): all formal businesses geocoded by zip (heavy ETL)
   - RAIS (Ministry of Labor): formal employment density by sector/area (heavy ETL)
   - SPTrans GTFS (sptrans.com.br/desenvolvedores): complete bus network
@@ -32,6 +34,7 @@ METRIC = "EPSG:31983"
 
 GEOSAMPA_RAW = Path("data/geosampa_raw")
 ZONING_SHP = GEOSAMPA_RAW / "perimetro_zona_lei_18177_24.shp"
+DENSITY_SHP = GEOSAMPA_RAW / "densidade_demografica.shp"
 
 # POI tags — amenity + shop + office (original) plus tourism and leisure
 # for richer context_fit scoring (restaurants near tourist zones, gyms
@@ -89,19 +92,54 @@ def build_intersections(poly):
     return gpd.GeoDataFrame(geometry=nodes.geometry, crs="EPSG:4326").to_crs(METRIC)
 
 
-def build_sectors():
+def build_sectors(poly=None):
     """Census sectors with pop_density, median_income, median_age.
-    geobr gives geometry + population; income/age come from the IBGE Agregados
-    table when available. FALLBACK (documented): if the IBGE join is too heavy
-    for the sprint, fill median_income/median_age per district from
-    data/income_fallback.csv (district -> income, age) so the demo still runs."""
+
+    Primary source: Geosampa densidade_demografica.shp (SMUL/PMSP, 2022).
+      - pop_density  = qt_habitan × 100  (hab/ha → hab/km²)
+      - median_income = IPVS cd_indice_ mapped via pontocerto.demographics
+      - median_age   = 35.0 (no age data in source; kept as constant)
+
+    Fallback: geobr census 2010 + constant income/age (original behaviour),
+    used when the shapefile is absent so build_cache still works without it.
+    """
+    from pontocerto.demographics import ipvs_income
+    if not DENSITY_SHP.exists():
+        print(f"Density shapefile not found at {DENSITY_SHP}, falling back to geobr.")
+        return _build_sectors_geobr()
+
+    from pyogrio import read_dataframe
+    import pyproj
+    # Convert WGS84 bbox to EPSG:31983 for pyogrio bbox filter
+    transformer = pyproj.Transformer.from_crs("EPSG:4326", "EPSG:31983", always_xy=True)
+    if poly is not None:
+        minx, miny = transformer.transform(poly.bounds[0], poly.bounds[1])
+        maxx, maxy = transformer.transform(poly.bounds[2], poly.bounds[3])
+        bbox = (minx, miny, maxx, maxy)
+    else:
+        bbox = None
+
+    gdf = read_dataframe(
+        str(DENSITY_SHP),
+        columns=["qt_habitan", "cd_indice_"],
+        bbox=bbox,
+    )
+    gdf["pop_density"] = gdf["qt_habitan"].fillna(0.0) * 100.0  # hab/ha → hab/km²
+    gdf["median_income"] = gdf["cd_indice_"].apply(ipvs_income)
+    gdf["median_age"] = 35.0
+    return gdf[["pop_density", "median_income", "median_age", "geometry"]].copy()
+
+
+def _build_sectors_geobr():
+    """Fallback: geobr 2010 census sectors with constant income/age."""
     import geobr
     sectors = geobr.read_census_tract(code_tract=3550308, year=2010).to_crs(METRIC)
     sectors["area_km2"] = sectors.geometry.area / 1e6
     if "population" not in sectors.columns:
         sectors["population"] = 300.0
     sectors["pop_density"] = sectors["population"] / sectors["area_km2"].clip(lower=1e-3)
-    fb = Path("data/income_fallback.csv")
+    from pathlib import Path as _Path
+    fb = _Path("data/income_fallback.csv")
     if fb.exists():
         import pandas as pd
         f = pd.read_csv(fb)
@@ -153,7 +191,7 @@ def main():
     build_intersections(poly).to_parquet(OUT / "intersections.parquet")
 
     log.info("build_cache.building_sectors")
-    build_sectors().to_parquet(OUT / "sectors.parquet")
+    build_sectors(poly).to_parquet(OUT / "sectors.parquet")
 
     log.info("build_cache.building_zoning")
     zoning = build_zoning(poly)
