@@ -102,20 +102,32 @@ def assess_zoning(
     zoning_gdf: "gpd.GeoDataFrame",
     intensity: str,
 ) -> ZoningAssessment | None:
-    """Point-in-polygon lookup; returns None if no zone found."""
+    """Point-in-polygon lookup; returns None if no zone found.
+
+    Fallback strategy: when the point lies in a gap (road/median/plaza),
+    search the 10 nearest polygons and prefer the nearest one whose zone_code
+    is in ZONE_TIER (i.e. a real land-use zone rather than Praça/Canteiro/
+    Sistema Viário). Falls back to the absolute nearest if none qualify.
+    """
     if zoning_gdf is None or len(zoning_gdf) == 0:
         return None
     hits = zoning_gdf[zoning_gdf.geometry.contains(point_metric)]
     if hits.empty:
-        # Nearest polygon fallback (handles boundary/gap cases)
-        idx = zoning_gdf.geometry.distance(point_metric).idxmin()
-        hits = zoning_gdf.loc[[idx]]
+        by_dist = zoning_gdf.copy()
+        by_dist["_dist"] = zoning_gdf.geometry.distance(point_metric)
+        by_dist = by_dist.sort_values("_dist")
+        # Prefer the nearest polygon whose code is a known LPUOS zone
+        known = by_dist.head(10)[by_dist.head(10)["zone_code"].isin(ZONE_TIER)]
+        hits = known.head(1) if not known.empty else by_dist.head(1)
     row = hits.iloc[0]
     code = str(row["zone_code"])
+    name = str(row["zone_name"])
+    if name in ("nan", "None", ""):
+        name = code  # use code as display name when name is absent
     t = zone_tier(code)
     return ZoningAssessment(
         zone_code=code,
-        zone_name=str(row["zone_name"]),
+        zone_name=name,
         tier=t,
         feasibility=feasibility(t, intensity),
     )
