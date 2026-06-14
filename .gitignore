@@ -1,6 +1,9 @@
 # Brainstorm scratch (visual companion mockups)
 .superpowers/
 
+# Git worktrees
+.worktrees/
+
 # Env / secrets
 .env
 .env.*
