@@ -33,3 +33,14 @@ def test_contributions_sum_to_composite(dataset, two_candidates):
     ranked = score_candidates(two_candidates, _model({k: 1 for k in WEIGHT_KEYS}), dataset)
     for sc in ranked:
         assert pytest.approx(sum(sc.contributions.values()), abs=1e-6) == sc.composite
+
+def test_scored_candidate_zoning_field_defaults_none(dataset, two_candidates):
+    from pontocerto.models import TargetPersona, ScoringModel, WEIGHT_KEYS
+    model = ScoringModel(
+        business_type="cafe",
+        target_persona=TargetPersona(summary="x", age_range=(25, 40),
+                                     income_bracket="media_alta", density_preference="alta"),
+        catchment_radius_m=300, weights={k: 1 for k in WEIGHT_KEYS},
+        competition_stance="demand", category_keywords=["cafe"], context_categories=["office"])
+    ranked = score_candidates(two_candidates, model, dataset)
+    assert all(s.zoning is None for s in ranked)

@@ -1,3 +1,4 @@
+from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, field_validator
 
@@ -52,3 +53,4 @@ class ScoredCandidate(BaseModel):
     signals: SignalScores
     contributions: dict[str, float]
     composite: float
+    zoning: "ZoningAssessment | None" = None
