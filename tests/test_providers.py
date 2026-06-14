@@ -30,6 +30,87 @@ def test_factory_mock_explicit(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     assert isinstance(get_provider(), MockProvider)
 
+def test_mock_restaurant_branch():
+    m = MockProvider().build_model("restaurante italiano com ambiente moderno")
+    assert isinstance(m, ScoringModel)
+    assert m.competition_stance == "demand"
+    assert any(k in m.context_categories for k in ("office", "tourism", "hotel"))
+
+
+def test_mock_gym_branch():
+    m = MockProvider().build_model("academia de crossfit e musculação")
+    assert isinstance(m, ScoringModel)
+    assert m.competition_stance == "threat"
+    assert m.zoning_intensity == "media"
+
+
+def test_mock_pharmacy_branch():
+    m = MockProvider().build_model("farmácia de manipulação e drogaria")
+    assert isinstance(m, ScoringModel)
+    assert m.competition_stance == "threat"
+    assert m.zoning_intensity == "baixa"
+
+
+def test_mock_bakery_branch():
+    m = MockProvider().build_model("padaria artesanal e confeitaria")
+    assert isinstance(m, ScoringModel)
+    assert m.competition_stance == "threat"
+    assert m.zoning_intensity == "baixa"
+
+
+def test_mock_generic_fallback():
+    m = MockProvider().build_model("algum negócio sem categoria reconhecida xyzxyz")
+    assert isinstance(m, ScoringModel)
+    assert m.business_type == "negócio genérico"
+    assert m.competition_stance == "threat"
+
+
+def test_mock_verdict_with_ranked(two_candidates):
+    # Import engine to trigger ScoredCandidate.model_rebuild() for the ZoningAssessment forward ref
+    from pontocerto.engine import score_candidates  # noqa: F401
+    from pontocerto.models import SignalScores, ScoredCandidate
+    sc = ScoredCandidate(
+        candidate=two_candidates[0],
+        signals=SignalScores(footfall=80, demographics=70, competition=60, context_fit=50),
+        contributions={k: 0.25 for k in ("footfall", "demographics", "competition", "context_fit")},
+        composite=65.0)
+    model = MockProvider().build_model("cafe")
+    result = MockProvider().verdict([sc], model)
+    assert isinstance(result, str)
+    assert two_candidates[0].name in result
+
+
+def test_gemini_raises_not_implemented(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    import pytest
+    with pytest.raises(NotImplementedError):
+        get_provider()
+
+
+def test_anthropic_missing_key_raises(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    import pytest
+    from pontocerto.providers.anthropic_provider import AnthropicProvider
+    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
+        AnthropicProvider()
+
+
+def test_anthropic_no_tool_block_raises(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    from pontocerto.providers.anthropic_provider import AnthropicProvider
+    class _TextBlock:
+        type = "text"; text = "sorry"
+    class _Resp: content = [_TextBlock()]
+    class _Msgs:
+        def create(self, **kw): return _Resp()
+    prov = AnthropicProvider()
+    prov.client.messages = _Msgs()
+    import pytest
+    with pytest.raises(ValueError, match="no tool_use block"):
+        prov.build_model("cafe")
+
+
 def test_anthropic_parses_tool_output(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     from pontocerto.providers.anthropic_provider import AnthropicProvider

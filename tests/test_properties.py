@@ -124,6 +124,45 @@ def test_rank_properties_no_properties_gdf_returns_empty(dataset):
     assert rank_properties(_area(), _model(), dataset) == []
 
 
+def test_property_is_synthetic_default():
+    p = _two_props()[0]
+    assert p.is_synthetic is True
+
+
+def test_property_galpao_type_is_valid():
+    import pytest
+    p = Property(id="x", area="A", type="galpao", address="Rua X, 1",
+                 lat=-23.5, lon=-46.6, size_m2=500.0, rent_brl=50000.0, rent_per_m2=100)
+    assert p.type == "galpao"
+
+
+def test_property_invalid_type_raises():
+    import pytest
+    with pytest.raises(Exception):
+        Property(id="x", area="A", type="warehouse", address="Rua X, 1",
+                 lat=-23.5, lon=-46.6, size_m2=100.0, rent_brl=5000.0, rent_per_m2=50)
+
+
+def test_get_property_provider_returns_synthetic(dataset_with_props):
+    from pontocerto.properties import get_property_provider, SyntheticPropertyProvider
+    prov = get_property_provider(dataset_with_props)
+    assert isinstance(prov, SyntheticPropertyProvider)
+
+
+def test_rank_properties_provider_returns_empty_gives_empty(dataset_with_props):
+    class _EmptyProvider:
+        def list_properties(self, area): return []
+    result = rank_properties(_area(), _model(), dataset_with_props, provider=_EmptyProvider())
+    assert result == []
+
+
+def test_rank_properties_custom_provider_used(dataset_with_props):
+    from pontocerto.properties import SyntheticPropertyProvider
+    custom = SyntheticPropertyProvider(dataset_with_props.properties)
+    ranked = rank_properties(_area(), _model(), dataset_with_props, provider=custom)
+    assert len(ranked) > 0
+
+
 def test_rank_properties_attaches_zoning_when_available(dataset_with_props):
     """Add a zoning GDF that covers the area, verify zoning is attached."""
     a = make_point_metric(_area().lat, _area().lon)

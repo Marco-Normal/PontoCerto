@@ -25,3 +25,36 @@ def test_sector_weighted_attrs():
         geometry=[box(-500, -500, 0, 500), box(0, -500, 500, 500)], crs=METRIC_CRS)
     attrs = sector_weighted_attrs(sectors, Point(0, 0), 400, ["median_income"])
     assert 2500 < attrs["median_income"] < 3500  # buffer split ~evenly
+
+
+def test_count_points_within_none_gdf():
+    assert count_points_within(None, Point(0, 0), 400) == 0
+
+
+def test_count_points_within_boundary_inclusive():
+    # point exactly at radius_m should be counted (uses <=)
+    pts = _pts([(400, 0)])
+    assert count_points_within(pts, Point(0, 0), 400) == 1
+
+
+def test_sector_weighted_attrs_none_gdf():
+    assert sector_weighted_attrs(None, Point(0, 0), 400, ["median_income"]) is None
+
+
+def test_sector_weighted_attrs_no_intersection_returns_none():
+    # sector far away — buffer does not intersect it
+    sectors = gpd.GeoDataFrame(
+        {"median_income": [5000.0]},
+        geometry=[box(5000, 5000, 6000, 6000)], crs=METRIC_CRS)
+    result = sector_weighted_attrs(sectors, Point(0, 0), 400, ["median_income"])
+    assert result is None
+
+
+def test_sector_weighted_attrs_multiple_columns():
+    sectors = gpd.GeoDataFrame(
+        {"pop_density": [1000.0, 3000.0], "median_income": [2000.0, 6000.0]},
+        geometry=[box(-500, -500, 0, 500), box(0, -500, 500, 500)], crs=METRIC_CRS)
+    attrs = sector_weighted_attrs(sectors, Point(0, 0), 400, ["pop_density", "median_income"])
+    assert "pop_density" in attrs and "median_income" in attrs
+    assert 1000 < attrs["pop_density"] < 3000
+    assert 2000 < attrs["median_income"] < 6000

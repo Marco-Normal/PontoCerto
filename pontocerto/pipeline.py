@@ -29,7 +29,9 @@ def analyze(description: str, candidates: list[Candidate], ds: Dataset,
     }})
     model = build_model_safe(provider, description)
     if radius_override is not None:
-        model = model.model_copy(update={"catchment_radius_m": int(radius_override)})
+        # Clamp explicitly: model_copy(update=...) bypasses Pydantic validators in v2
+        clamped = max(150, min(1500, int(radius_override)))
+        model = model.model_copy(update={"catchment_radius_m": clamped})
         log.info("analyze.radius_override",
                  extra={"fields": {"catchment_radius_m": model.catchment_radius_m}})
     ranked = score_candidates(candidates, model, ds)

@@ -43,3 +43,34 @@ def test_zoning_intensity_accepts_valid_values():
             competition_stance="threat", category_keywords=[],
             context_categories=[], zoning_intensity=val)
         assert m.zoning_intensity == val
+
+
+def test_radius_clamped_lower_bound():
+    m = ScoringModel(business_type="x", target_persona=_persona(),
+                     catchment_radius_m=10, weights={k: 1 for k in WEIGHT_KEYS},
+                     competition_stance="threat", category_keywords=[], context_categories=[])
+    assert m.catchment_radius_m == 150
+
+
+def test_weights_zero_sum_raises():
+    with pytest.raises(ValueError, match="positive"):
+        _model({k: 0 for k in WEIGHT_KEYS})
+
+
+def test_weights_extra_key_raises():
+    bad = {k: 1 for k in WEIGHT_KEYS}
+    bad["extra_key"] = 1
+    with pytest.raises(ValueError):
+        _model(bad)
+
+
+def test_competition_stance_invalid_raises():
+    with pytest.raises(Exception):
+        ScoringModel(business_type="x", target_persona=_persona(),
+                     catchment_radius_m=500, weights={k: 1 for k in WEIGHT_KEYS},
+                     competition_stance="neutral", category_keywords=[], context_categories=[])
+
+
+def test_rationale_defaults_empty():
+    m = _model({k: 1 for k in WEIGHT_KEYS})
+    assert m.rationale == ""

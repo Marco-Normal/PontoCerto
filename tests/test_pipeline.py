@@ -20,6 +20,32 @@ def test_verdict_failure_falls_back_to_template(dataset, two_candidates):
     _, ranked, verdict = analyze("cafe", two_candidates, dataset, provider=_BadVerdict())
     assert isinstance(verdict, str) and ranked[0].candidate.name in verdict
 
+def test_analyze_uses_default_provider_when_none(dataset, two_candidates):
+    # provider=None should use get_provider() which defaults to MockProvider
+    model, ranked, verdict = analyze("cafeteria", two_candidates, dataset)
+    assert len(ranked) == 2
+    assert isinstance(verdict, str)
+
+
+def test_analyze_empty_candidates_returns_empty(dataset):
+    model, ranked, verdict = analyze("cafeteria", [], dataset, provider=MockProvider())
+    assert ranked == []
+
+
+def test_template_verdict_empty_ranked():
+    from pontocerto.pipeline import _template_verdict
+    from pontocerto.providers.mock import MockProvider
+    m = MockProvider().build_model("cafe")
+    assert _template_verdict([], m) == "Sem candidatos para avaliar."
+
+
+def test_radius_override_clamped(dataset, two_candidates):
+    # 9999 > 1500 max, should be clamped
+    model, _, _ = analyze("cafe", two_candidates, dataset, provider=MockProvider(),
+                          radius_override=9999)
+    assert model.catchment_radius_m == 1500
+
+
 def test_analyze_attaches_zoning_when_dataset_has_zoning(dataset, two_candidates):
     import geopandas as gpd
     from shapely.geometry import box

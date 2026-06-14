@@ -28,3 +28,26 @@ def test_ipvs_income_none_returns_fallback():
 
 def test_ipvs_income_unknown_code_returns_fallback():
     assert ipvs_income(99) == 2500.0
+
+
+def test_ipvs_income_code_2():
+    assert ipvs_income(2) == 4500.0
+
+def test_ipvs_income_code_4():
+    assert ipvs_income(4) == 1700.0
+
+def test_ipvs_income_code_5():
+    assert ipvs_income(5) == 1100.0
+
+def test_ipvs_income_zero_returns_fallback():
+    assert ipvs_income(0) == 2500.0
+
+def test_ipvs_income_negative_returns_fallback():
+    assert ipvs_income(-1) == 2500.0
+
+def test_ipvs_income_string_numeric():
+    # Shapefiles sometimes return values as strings
+    assert ipvs_income("3") == 2500.0
+
+def test_ipvs_income_non_numeric_string_returns_fallback():
+    assert ipvs_income("N/A") == 2500.0

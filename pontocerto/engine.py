@@ -13,6 +13,8 @@ _DENSITY_TARGET = {"baixa": 3000.0, "media": 9000.0, "alta": 18000.0}
 
 
 def normalize_minmax(values: list[float]) -> list[float]:
+    if not values:
+        return []
     lo, hi = min(values), max(values)
     if hi == lo:
         return [50.0] * len(values)
@@ -52,6 +54,8 @@ def _raw(candidate: Candidate, model: ScoringModel, ds: Dataset, R: int) -> dict
 
 
 def score_candidates(candidates: list[Candidate], model: ScoringModel, ds: Dataset) -> list[ScoredCandidate]:
+    if not candidates:
+        return []
     R = model.catchment_radius_m
     raw = [_raw(c, model, ds, R) for c in candidates]
     npoi = normalize_minmax([r["poi"] for r in raw])

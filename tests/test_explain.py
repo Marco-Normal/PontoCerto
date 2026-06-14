@@ -31,3 +31,12 @@ def test_all_four_signals_have_text():
 
 def test_score_note_mentions_scale():
     assert "0 a 100" in SCORE_NOTE
+
+
+def test_score_note_mentions_higher_is_better():
+    assert "maior" in SCORE_NOTE.lower()
+
+
+def test_footfall_explanation_mentions_movement():
+    ex = explain_signals(_model("demand"))
+    assert any(word in ex["footfall"].lower() for word in ("fluxo", "pessoas", "movement", "tráfego"))
