@@ -11,6 +11,7 @@ from pontocerto.obs import configure_logging
 from pontocerto.explain import explain_signals, competition_hint, SCORE_NOTE
 from pontocerto.zoning import DISCLAIMER as ZONING_DISCLAIMER
 from pontocerto.properties import rank_properties
+from pontocerto.comparison import compare_areas, SIGNAL_LABELS
 from pontocerto.report import generate_html_report
 
 configure_logging()
@@ -32,6 +33,82 @@ def _rank_props(area_name: str, description: str, provider_name: str):
     # Re-derive model from cache so we don't close over a non-hashable
     model = _build_model(description, provider_name)
     return rank_properties(area, model, ds)
+
+def _render_comparison(comp, model) -> None:
+    """Render the side-by-side area comparison (layout A: delta cards)."""
+    name_a = comp.area_a.candidate.name
+    name_b = comp.area_b.candidate.name
+
+    # ── Two header cards ──────────────────────────────────────────────────────
+    col_a, col_b = st.columns(2)
+    border_a = "2px solid #34c759" if comp.a_wins >= comp.b_wins else "1px solid #e0e0e0"
+    border_b = "2px solid #34c759" if comp.b_wins > comp.a_wins else "1px solid #e0e0e0"
+    with col_a:
+        st.markdown(
+            f'<div style="border:{border_a};border-radius:10px;padding:.6rem 1rem;text-align:center">'
+            f'<div style="font-size:.7rem;color:#888;">Área A</div>'
+            f'<div style="font-weight:700;font-size:1rem;">{name_a}</div>'
+            f'<div style="font-size:1.6rem;font-weight:800;color:#34c759">'
+            f'{comp.area_a.composite:.0f}</div></div>',
+            unsafe_allow_html=True)
+    with col_b:
+        st.markdown(
+            f'<div style="border:{border_b};border-radius:10px;padding:.6rem 1rem;text-align:center">'
+            f'<div style="font-size:.7rem;color:#888;">Área B</div>'
+            f'<div style="font-weight:700;font-size:1rem;">{name_b}</div>'
+            f'<div style="font-size:1.6rem;font-weight:800;">'
+            f'{comp.area_b.composite:.0f}</div></div>',
+            unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # ── Signal table ──────────────────────────────────────────────────────────
+    for sig in comp.signals:
+        c_label, c_a, c_b, c_winner = st.columns([0.18, 0.36, 0.36, 0.10])
+        with c_label:
+            st.markdown(f"**{sig.name}**")
+        with c_a:
+            st.progress(min(1.0, sig.score_a / 100), text=f"{sig.score_a:.0f}")
+        with c_b:
+            st.progress(min(1.0, sig.score_b / 100), text=f"{sig.score_b:.0f}")
+        with c_winner:
+            if sig.winner == "a":
+                st.markdown("**A ↑**")
+            elif sig.winner == "b":
+                st.markdown("**B ↑**")
+            else:
+                st.markdown("—")
+
+    # ── Zoning row ────────────────────────────────────────────────────────────
+    za = comp.area_a.zoning
+    zb = comp.area_b.zoning
+    if za or zb:
+        st.markdown("---")
+        col_za, col_zb = st.columns(2)
+        _zcolors = {"permitido": "#2d7d2d", "restrito": "#b36a00",
+                    "não permitido": "#b30000"}
+        with col_za:
+            if za:
+                c = _zcolors.get(za.feasibility, "#555")
+                st.markdown(
+                    f'<span style="background:{c};color:white;padding:2px 8px;'
+                    f'border-radius:8px;font-size:.8rem">'
+                    f'🏙 {za.zone_code} · {za.feasibility}</span>',
+                    unsafe_allow_html=True)
+                st.caption(za.zone_name)
+        with col_zb:
+            if zb:
+                c = _zcolors.get(zb.feasibility, "#555")
+                st.markdown(
+                    f'<span style="background:{c};color:white;padding:2px 8px;'
+                    f'border-radius:8px;font-size:.8rem">'
+                    f'🏙 {zb.zone_code} · {zb.feasibility}</span>',
+                    unsafe_allow_html=True)
+                st.caption(zb.zone_name)
+
+    # ── Summary ───────────────────────────────────────────────────────────────
+    st.info(f"⚖️ {comp.summary}")
+
 
 ds, candidates = _data()
 by_name = {c.name: c for c in candidates}
@@ -169,6 +246,20 @@ if "results" in st.session_state:
                         text=f"Concorrência ({hint}) {s.signals.competition:.0f}")
             st.progress(min(1.0, s.signals.context_fit / 100), text=f"Contexto {s.signals.context_fit:.0f}")
     st.success(f"**Veredito:** {verdict}")
+
+    # ── Comparison ────────────────────────────────────────────────────────────
+    with st.expander("⚖️ Comparar duas áreas"):
+        _area_names = [s.candidate.name for s in ranked]
+        _compare_picks = st.multiselect(
+            "Escolha duas áreas para comparar:",
+            _area_names, max_selections=2,
+            help="Selecione exatamente 2 áreas para ver a comparação lado a lado")
+        if len(_compare_picks) == 2:
+            _ranked_by_name = {s.candidate.name: s for s in ranked}
+            _comp = compare_areas(
+                _ranked_by_name[_compare_picks[0]],
+                _ranked_by_name[_compare_picks[1]])
+            _render_comparison(_comp, model)
 
     # ── Property drill-down ────────────────────────────────────────────────────
     if ds.properties is not None:
