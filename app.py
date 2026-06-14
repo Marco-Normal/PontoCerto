@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import pydeck as pdk
 from pontocerto import config  # loads .env on import
 from pontocerto.data_loader import load_dataset, load_candidates
@@ -114,16 +115,25 @@ if "results" in st.session_state:
             selection_mode="single-object",
             key="area_map")
 
-        # Extract clicked area name (if any)
+        # Extract clicked area name (if any); map click also triggers scroll
         clicked_area: str | None = None
         if area_event and area_event.selection and area_event.selection.objects:
             objs = area_event.selection.objects.get("areas-layer", [])
             if objs:
                 clicked_area = objs[0].get("name")
+                st.session_state["scroll_to_props"] = True
 
     with right:
         for i, s in enumerate(ranked):
-            st.markdown(f"**{i + 1} · {s.candidate.name}** — {s.composite:.0f}/100")
+            _c_name, _c_btn = st.columns([0.85, 0.15])
+            with _c_name:
+                st.markdown(f"**{i + 1} · {s.candidate.name}** — {s.composite:.0f}/100")
+            with _c_btn:
+                if st.button("🏢", key=f"prop_btn_{i}",
+                             help=f"Ver imóveis em {s.candidate.name}"):
+                    st.session_state["selected_prop_area"] = s.candidate.name
+                    st.session_state["scroll_to_props"] = True
+                    st.rerun()
             if s.zoning:
                 f_val = s.zoning.feasibility
                 color = {"permitido": "#2d7d2d", "restrito": "#b36a00",
@@ -144,13 +154,16 @@ if "results" in st.session_state:
     # ── Property drill-down ────────────────────────────────────────────────────
     if ds.properties is not None:
         st.divider()
+        st.markdown('<div id="pontocerto-properties"></div>', unsafe_allow_html=True)
         st.subheader("🏢 Explorar imóveis")
         area_names = [s.candidate.name for s in ranked]
 
-        # Determine default: clicked area from map takes priority over selectbox
-        default_idx = area_names.index(clicked_area) if clicked_area in area_names else 0
-        if clicked_area:
-            st.caption(f"📍 Área selecionada no mapa: **{clicked_area}**")
+        # Determine default: button click > map click > first area
+        _override = st.session_state.pop("selected_prop_area", None)
+        _default = _override or clicked_area
+        default_idx = area_names.index(_default) if _default in area_names else 0
+        if _default:
+            st.caption(f"📍 Área selecionada: **{_default}**")
 
         selected_area_name = st.selectbox(
             "Ver imóveis disponíveis em:", area_names,
@@ -221,5 +234,18 @@ if "results" in st.session_state:
                 "⚠️ Imóveis sintéticos para demonstração — gerados a partir de "
                 "pontos reais de POIs do OpenStreetMap com atributos estimados. "
                 "Fonte real plugável via PropertyProvider.")
+
+        # Scroll to properties section when triggered by map click or 🏢 button
+        if st.session_state.pop("scroll_to_props", False):
+            components.html("""
+            <script>
+            setTimeout(function() {
+                try {
+                    var el = window.parent.document.getElementById('pontocerto-properties');
+                    if (el) { el.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+                } catch(e) {}
+            }, 120);
+            </script>
+            """, height=0)
 else:
     st.write("Descreva o negócio, escolha 2–4 candidatos e clique **Analisar**.")
