@@ -32,10 +32,12 @@ def _read(path: Path) -> gpd.GeoDataFrame:
 def load_dataset(cache_dir: str | Path) -> Dataset:
     d = Path(cache_dir)
     zoning_path = d / "zoning.parquet"
+    properties_path = d / "properties.parquet"
     return Dataset(
         pois=_read(d / "pois.parquet"),
         sectors=_read(d / "sectors.parquet"),
         transit=_read(d / "transit.parquet"),
         intersections=_read(d / "intersections.parquet"),
         zoning=_read(zoning_path) if zoning_path.exists() else None,
+        properties=_read(properties_path) if properties_path.exists() else None,
     )
