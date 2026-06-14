@@ -173,7 +173,8 @@ def build_zoning(poly):
     return gdf[["zone_code", "zone_name", "geometry"]].copy()
 
 
-def build_properties(poly, pois_gdf, sectors_gdf, candidates_path, seed=42):
+def build_properties(_poly, pois_gdf, sectors_gdf, candidates_path, seed=42):
+    # _poly is reserved for future bbox-filtered reads; not yet used
     """Generate synthetic commercial property listings anchored to real OSM POI points.
 
     For each candidate area: sample commercial POIs within its catchment,
@@ -201,6 +202,9 @@ def build_properties(poly, pois_gdf, sectors_gdf, candidates_path, seed=42):
     }
     TYPE_WEIGHTS = [("loja", 0.55), ("sala_comercial", 0.35), ("galpao", 0.10)]
     SIZE_RANGES = {"loja": (30, 150), "sala_comercial": (25, 120), "galpao": (200, 1200)}
+
+    import pyproj
+    _to_wgs84 = pyproj.Transformer.from_crs("EPSG:31983", "EPSG:4326", always_xy=True)
 
     rng = random.Random(seed)
     rows = []
@@ -236,10 +240,7 @@ def build_properties(poly, pois_gdf, sectors_gdf, candidates_path, seed=42):
             noise = rng.uniform(0.85, 1.15)
             rent = round(base_per_m2 * size * noise, -1)  # round to nearest 10
 
-            import pyproj
-            transformer = pyproj.Transformer.from_crs(
-                "EPSG:31983", "EPSG:4326", always_xy=True)
-            lon_wgs, lat_wgs = transformer.transform(
+            lon_wgs, lat_wgs = _to_wgs84.transform(
                 poi_row.geometry.x, poi_row.geometry.y)
             number = rng.randint(50, 3000)
 
