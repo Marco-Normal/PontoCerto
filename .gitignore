@@ -12,6 +12,9 @@
 # Generated data (output of scripts/build_cache.py)
 data/cache/
 
+# osmnx HTTP cache
+cache/
+
 # Python
 __pycache__/
 *.pyc
