@@ -30,3 +30,14 @@ def anthropic_model() -> str:
 
 def log_level() -> str:
     return os.environ.get("LOG_LEVEL", "INFO")
+
+
+_DEFAULT_GEMINI_MODEL = "gemini-1.5-flash"
+
+
+def gemini_api_key() -> str | None:
+    return os.environ.get("GEMINI_API_KEY") or None
+
+
+def gemini_model() -> str:
+    return os.environ.get("GEMINI_MODEL", _DEFAULT_GEMINI_MODEL)

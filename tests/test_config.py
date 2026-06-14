@@ -49,3 +49,20 @@ def test_anthropic_key_empty_string_returns_none(monkeypatch):
 def test_llm_provider_uppercase_normalised(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "MOCK")
     assert config.llm_provider() == "mock"
+
+
+def test_gemini_api_key_none_when_unset(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert config.gemini_api_key() is None
+
+def test_gemini_api_key_read_from_env(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-test")
+    assert config.gemini_api_key() == "AIza-test"
+
+def test_gemini_model_default(monkeypatch):
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    assert config.gemini_model() == "gemini-1.5-flash"
+
+def test_gemini_model_custom(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-1.5-pro")
+    assert config.gemini_model() == "gemini-1.5-pro"
