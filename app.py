@@ -40,6 +40,15 @@ if go:
     model = _build_model(desc, config.llm_provider())
     model = model.model_copy(update={"catchment_radius_m": int(radius)})
     ranked = score_candidates(chosen, model, ds)
+    if ds.zoning is not None:
+        from pontocerto.zoning import assess_zoning
+        from pontocerto.geo import make_point_metric
+        ranked = [
+            sc.model_copy(update={"zoning": assess_zoning(
+                make_point_metric(sc.candidate.lat, sc.candidate.lon),
+                ds.zoning, model.zoning_intensity)})
+            for sc in ranked
+        ]
     try:
         verdict = get_provider().verdict(ranked, model)
     except Exception:
