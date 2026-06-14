@@ -92,14 +92,23 @@ if "results" in st.session_state:
     with left:
         # Pre-round scores — pydeck tooltips don't support Python format specs
         rows = [{"name": s.candidate.name, "lat": s.candidate.lat, "lon": s.candidate.lon,
-                 "score": round(s.composite), "rank": i + 1} for i, s in enumerate(ranked)]
-        layer = pdk.Layer("ScatterplotLayer", rows, id="areas-layer",
-                          get_position="[lon, lat]",
-                          get_radius="200 + score*4", get_fill_color="[20, 120+score, 80]",
-                          pickable=True)
+                 "score": round(s.composite), "rank": i + 1,
+                 "rank_str": str(i + 1)} for i, s in enumerate(ranked)]
+        area_scatter = pdk.Layer("ScatterplotLayer", rows, id="areas-layer",
+                                 get_position="[lon, lat]",
+                                 get_radius="200 + score*4",
+                                 get_fill_color="[20, 120+score, 80]",
+                                 pickable=True)
+        area_labels = pdk.Layer("TextLayer", rows,
+                                get_position="[lon, lat]",
+                                get_text="rank_str",
+                                get_size=18,
+                                get_color=[255, 255, 255, 255],
+                                get_alignment_baseline="'center'",
+                                get_text_anchor="'middle'")
         view = pdk.ViewState(latitude=rows[0]["lat"], longitude=rows[0]["lon"], zoom=11)
         area_event = st.pydeck_chart(
-            pdk.Deck(layers=[layer], initial_view_state=view,
+            pdk.Deck(layers=[area_scatter, area_labels], initial_view_state=view,
                      tooltip={"text": "#{rank} {name}\nNota: {score}\nClique para ver imóveis"}),
             on_select="rerun",
             selection_mode="single-object",
@@ -157,14 +166,25 @@ if "results" in st.session_state:
             # Zoomed map with numbered pins — pre-round score for tooltip
             prop_rows = [{"rank": i + 1, "name": p.property.address,
                           "lat": p.property.lat, "lon": p.property.lon,
-                          "score": round(p.composite)}
+                          "score": round(p.composite),
+                          "rank_str": str(i + 1)}
                          for i, p in enumerate(prop_ranked)]
-            player = pdk.Layer("ScatterplotLayer", prop_rows, get_position="[lon, lat]",
-                               get_radius=60, get_fill_color="[255, 140, 0, 220]",
-                               pickable=True)
+            prop_scatter = pdk.Layer("ScatterplotLayer", prop_rows,
+                                     get_position="[lon, lat]",
+                                     get_radius=60,
+                                     get_fill_color="[255, 140, 0, 220]",
+                                     pickable=True)
+            prop_labels = pdk.Layer("TextLayer", prop_rows,
+                                    get_position="[lon, lat]",
+                                    get_text="rank_str",
+                                    get_size=14,
+                                    get_color=[255, 255, 255, 255],
+                                    get_alignment_baseline="'center'",
+                                    get_text_anchor="'middle'")
             pview = pdk.ViewState(latitude=selected_area.lat, longitude=selected_area.lon,
                                   zoom=14)
-            st.pydeck_chart(pdk.Deck(layers=[player], initial_view_state=pview,
+            st.pydeck_chart(pdk.Deck(layers=[prop_scatter, prop_labels],
+                                     initial_view_state=pview,
                                      tooltip={"text": "#{rank} {name}\nNota: {score}"}))
 
             # Score-led property cards (style A)
