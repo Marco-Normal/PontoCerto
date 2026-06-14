@@ -8,5 +8,6 @@ def get_provider() -> LLMProvider:
         from .anthropic_provider import AnthropicProvider
         return AnthropicProvider()
     if name == "gemini":
-        raise NotImplementedError("Gemini provider is a stretch goal; use mock or anthropic")
+        from .gemini_provider import GeminiProvider
+        return GeminiProvider()
     return MockProvider()

@@ -80,12 +80,6 @@ def test_mock_verdict_with_ranked(two_candidates):
     assert two_candidates[0].name in result
 
 
-def test_gemini_raises_not_implemented(monkeypatch):
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    import pytest
-    with pytest.raises(NotImplementedError):
-        get_provider()
-
 
 def test_anthropic_missing_key_raises(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
@@ -130,3 +124,73 @@ def test_anthropic_parses_tool_output(monkeypatch):
     prov.client.messages = _Msgs()  # inject fake
     m = prov.build_model("cafe")
     assert m.weights["footfall"] == pytest.approx(0.3)
+
+
+def test_gemini_missing_key_raises(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    import pytest
+    from pontocerto.providers.gemini_provider import GeminiProvider
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
+        GeminiProvider()
+
+def test_gemini_parses_function_call(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-test")
+    from pontocerto.providers.gemini_provider import GeminiProvider
+    payload = {
+        "business_type": "cafe",
+        "target_persona": {"summary": "x", "age_range": [25, 40],
+                           "income_bracket": "media_alta", "density_preference": "alta"},
+        "catchment_radius_m": 500,
+        "weights": {"footfall": 0.3, "demographics": 0.25,
+                    "competition": 0.15, "context_fit": 0.3},
+        "competition_stance": "demand",
+        "category_keywords": ["cafe"],
+        "context_categories": ["office"],
+        "rationale": "r",
+        "zoning_intensity": "media",
+    }
+    class _FuncCall:
+        args = payload
+    class _Part:
+        function_call = _FuncCall()
+    class _Content:
+        parts = [_Part()]
+    class _Candidate:
+        content = _Content()
+    class _Resp:
+        candidates = [_Candidate()]
+    class _FakeClient:
+        class models:
+            @staticmethod
+            def generate_content(*a, **kw): return _Resp()
+    prov = GeminiProvider()
+    prov._client = _FakeClient()
+    m = prov.build_model("cafe")
+    assert pytest.approx(m.weights["footfall"]) == 0.3
+
+def test_gemini_no_function_call_raises(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-test")
+    import pytest
+    from pontocerto.providers.gemini_provider import GeminiProvider
+    class _Part:
+        function_call = None   # no function_call
+    class _Content:
+        parts = [_Part()]
+    class _Candidate:
+        content = _Content()
+    class _Resp:
+        candidates = [_Candidate()]
+    class _FakeClient:
+        class models:
+            @staticmethod
+            def generate_content(*a, **kw): return _Resp()
+    prov = GeminiProvider()
+    prov._client = _FakeClient()
+    with pytest.raises(ValueError, match="function_call"):
+        prov.build_model("cafe")
+
+def test_factory_routes_to_gemini(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-test")
+    from pontocerto.providers.gemini_provider import GeminiProvider
+    assert isinstance(get_provider(), GeminiProvider)
