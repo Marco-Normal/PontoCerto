@@ -1,9 +1,12 @@
+import os
 import streamlit as st
 import pydeck as pdk
 from dotenv import load_dotenv
 from pontocerto.data_loader import load_dataset, load_candidates
 from pontocerto.providers.factory import get_provider
-from pontocerto.pipeline import analyze
+from pontocerto.defaults import build_model_safe
+from pontocerto.engine import score_candidates
+from pontocerto.models import ScoringModel
 
 load_dotenv()
 st.set_page_config(page_title="PontoCerto", layout="wide")
@@ -11,6 +14,11 @@ st.set_page_config(page_title="PontoCerto", layout="wide")
 @st.cache_resource
 def _data():
     return load_dataset("data/cache"), load_candidates("data/candidates.json")
+
+@st.cache_data(show_spinner="Analisando com IA…")
+def _build_model(description: str, provider_name: str) -> ScoringModel:
+    """Cache AI model per description + provider. Slider re-runs skip LLM."""
+    return build_model_safe(get_provider(), description)
 
 ds, candidates = _data()
 by_name = {c.name: c for c in candidates}
@@ -27,7 +35,14 @@ if go:
         st.warning("Escolha pelo menos 2 candidatos.")
         st.stop()
     chosen = [by_name[n] for n in picked]
-    model, ranked, verdict = analyze(desc, chosen, ds, provider=get_provider(), radius_override=radius)
+    provider_name = os.environ.get("LLM_PROVIDER", "mock")
+    model = _build_model(desc, provider_name)
+    model = model.model_copy(update={"catchment_radius_m": int(radius)})
+    ranked = score_candidates(chosen, model, ds)
+    try:
+        verdict = get_provider().verdict(ranked, model)
+    except Exception:
+        verdict = f"{ranked[0].candidate.name} lidera ({ranked[0].composite:.0f}/100) para {model.business_type}."
 
     p = model.target_persona
     st.info(f"🧠 **Como a IA leu seu negócio** — {p.summary}  ·  raio {model.catchment_radius_m} m  "
