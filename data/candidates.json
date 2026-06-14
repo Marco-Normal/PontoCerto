@@ -1,8 +1,23 @@
 [
-  {"name": "Faria Lima",    "lat": -23.5672, "lon": -46.6936, "address": "Av. Brigadeiro Faria Lima"},
-  {"name": "Vila Madalena", "lat": -23.5546, "lon": -46.6896, "address": "R. Aspicuelta"},
-  {"name": "Tatuapé",       "lat": -23.5402, "lon": -46.5760, "address": "R. Tuiuti"},
-  {"name": "Pinheiros",     "lat": -23.5650, "lon": -46.7020, "address": "R. dos Pinheiros"},
-  {"name": "Moema",         "lat": -23.5980, "lon": -46.6630, "address": "Av. Ibirapuera"},
-  {"name": "Santana",       "lat": -23.5050, "lon": -46.6280, "address": "R. Voluntários da Pátria"}
+  {"name": "Faria Lima",         "lat": -23.5672, "lon": -46.6936, "address": "Av. Brigadeiro Faria Lima, Itaim Bibi"},
+  {"name": "Vila Madalena",      "lat": -23.5546, "lon": -46.6896, "address": "R. Aspicuelta, Vila Madalena"},
+  {"name": "Tatuapé",            "lat": -23.5402, "lon": -46.5760, "address": "R. Tuiuti, Tatuapé"},
+  {"name": "Pinheiros",          "lat": -23.5650, "lon": -46.7020, "address": "R. dos Pinheiros, Pinheiros"},
+  {"name": "Moema",              "lat": -23.5980, "lon": -46.6630, "address": "Av. Ibirapuera, Moema"},
+  {"name": "Santana",            "lat": -23.5050, "lon": -46.6280, "address": "R. Voluntários da Pátria, Santana"},
+
+  {"name": "Av. Paulista",       "lat": -23.5612, "lon": -46.6558, "address": "Av. Paulista — maior fluxo de SP"},
+  {"name": "Centro / República", "lat": -23.5431, "lon": -46.6418, "address": "Praça da República, Centro"},
+  {"name": "Itaim Bibi",        "lat": -23.5858, "lon": -46.6782, "address": "R. Joaquim Floriano, Itaim Bibi"},
+  {"name": "Jardins",            "lat": -23.5693, "lon": -46.6659, "address": "R. Oscar Freire, Jardim Paulista"},
+  {"name": "Higienópolis",       "lat": -23.5448, "lon": -46.6578, "address": "Av. Higienópolis, Higienópolis"},
+  {"name": "Barra Funda",        "lat": -23.5241, "lon": -46.6645, "address": "Av. Antártica, Barra Funda"},
+  {"name": "Lapa",               "lat": -23.5258, "lon": -46.7071, "address": "Largo da Lapa, Lapa"},
+  {"name": "Brooklin",           "lat": -23.6170, "lon": -46.6973, "address": "Av. das Nações Unidas, Brooklin"},
+  {"name": "Santo Amaro",        "lat": -23.6528, "lon": -46.7018, "address": "Av. Santo Amaro, Santo Amaro"},
+  {"name": "Liberdade",          "lat": -23.5578, "lon": -46.6341, "address": "Praça da Liberdade, Liberdade"},
+  {"name": "Brás",               "lat": -23.5467, "lon": -46.6218, "address": "R. Oriente, Brás"},
+  {"name": "Mooca",              "lat": -23.5528, "lon": -46.6062, "address": "R. Javari, Mooca"},
+  {"name": "Perdizes",           "lat": -23.5350, "lon": -46.6748, "address": "R. Cardoso de Almeida, Perdizes"},
+  {"name": "Butantã",            "lat": -23.5690, "lon": -46.7218, "address": "R. Butantã, Butantã"}
 ]
