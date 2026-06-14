@@ -1,3 +1,4 @@
+from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel, field_validator
 
@@ -24,6 +25,7 @@ class ScoringModel(BaseModel):
     category_keywords: list[str]
     context_categories: list[str]
     rationale: str = ""
+    zoning_intensity: Literal["baixa", "media", "alta"] = "media"
 
     @field_validator("catchment_radius_m")
     @classmethod
@@ -51,3 +53,4 @@ class ScoredCandidate(BaseModel):
     signals: SignalScores
     contributions: dict[str, float]
     composite: float
+    zoning: "ZoningAssessment | None" = None

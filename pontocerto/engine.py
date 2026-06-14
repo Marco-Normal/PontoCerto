@@ -2,6 +2,9 @@ from .models import Candidate, ScoringModel, SignalScores, ScoredCandidate, WEIG
 from .data_loader import Dataset
 from .geo import make_point_metric, count_points_within, sector_weighted_attrs
 from .obs import get_logger
+from .zoning import ZoningAssessment  # noqa: F401 — required for ScoredCandidate.model_rebuild()
+
+ScoredCandidate.model_rebuild()
 
 log = get_logger(__name__)
 

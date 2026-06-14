@@ -28,9 +28,10 @@ _TOOL = {
             "category_keywords": {"type": "array", "items": {"type": "string"}},
             "context_categories": {"type": "array", "items": {"type": "string"}},
             "rationale": {"type": "string"},
+            "zoning_intensity": {"enum": ["baixa", "media", "alta"]},
         },
         "required": ["business_type", "target_persona", "catchment_radius_m", "weights",
-                     "competition_stance", "category_keywords", "context_categories"],
+                     "competition_stance", "category_keywords", "context_categories", "zoning_intensity"],
     },
 }
 
@@ -44,6 +45,7 @@ _SYSTEM = (
     "explique em linguagem simples por que estes pesos foram escolhidos e, em especial, por que "
     "a concorrência próxima é tratada como ameaça (threat) ou como demanda (demand) para este "
     "negócio."
+    " Classifique a intensidade de uso do negócio (zoning_intensity): baixa (escritório quieto, farmácia, papelaria), media (café, restaurante, academia, loja), alta (bar, boate, industria ruidosa, shows)."
 )
 
 class AnthropicProvider:

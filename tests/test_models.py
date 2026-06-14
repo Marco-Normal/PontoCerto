@@ -30,3 +30,16 @@ def test_radius_clamped():
 def test_candidate_defaults():
     c = Candidate(name="A", lat=-23.5, lon=-46.6)
     assert c.address == ""
+
+def test_zoning_intensity_defaults_to_media():
+    m = _model({k: 1 for k in WEIGHT_KEYS})
+    assert m.zoning_intensity == "media"
+
+def test_zoning_intensity_accepts_valid_values():
+    for val in ("baixa", "media", "alta"):
+        m = ScoringModel(
+            business_type="x", target_persona=_persona(),
+            catchment_radius_m=500, weights={k: 1 for k in WEIGHT_KEYS},
+            competition_stance="threat", category_keywords=[],
+            context_categories=[], zoning_intensity=val)
+        assert m.zoning_intensity == val

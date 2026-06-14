@@ -11,6 +11,7 @@
 
 # Generated data (output of scripts/build_cache.py)
 data/cache/
+data/geosampa_raw/
 
 # osmnx HTTP cache
 cache/

@@ -4,6 +4,8 @@ from .engine import score_candidates
 from .defaults import build_model_safe
 from .providers.factory import get_provider
 from .obs import get_logger
+from .zoning import assess_zoning
+from .geo import make_point_metric
 
 log = get_logger(__name__)
 
@@ -31,6 +33,21 @@ def analyze(description: str, candidates: list[Candidate], ds: Dataset,
         log.info("analyze.radius_override",
                  extra={"fields": {"catchment_radius_m": model.catchment_radius_m}})
     ranked = score_candidates(candidates, model, ds)
+    if ds.zoning is not None:
+        intensity = model.zoning_intensity
+        enriched = []
+        for sc in ranked:
+            pt = make_point_metric(sc.candidate.lat, sc.candidate.lon)
+            az = assess_zoning(pt, ds.zoning, intensity)
+            enriched.append(sc.model_copy(update={"zoning": az}))
+            if az:
+                log.info("zoning.assessed", extra={"fields": {
+                    "candidate": sc.candidate.name,
+                    "zone_code": az.zone_code,
+                    "tier": az.tier,
+                    "feasibility": az.feasibility,
+                }})
+        ranked = enriched
     try:
         verdict = provider.verdict(ranked, model)
     except Exception as exc:

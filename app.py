@@ -8,6 +8,7 @@ from pontocerto.engine import score_candidates
 from pontocerto.models import ScoringModel
 from pontocerto.obs import configure_logging
 from pontocerto.explain import explain_signals, competition_hint, SCORE_NOTE
+from pontocerto.zoning import DISCLAIMER as ZONING_DISCLAIMER
 
 configure_logging()
 st.set_page_config(page_title="PontoCerto", layout="wide")
@@ -68,6 +69,19 @@ if go:
     with right:
         for i, s in enumerate(ranked):
             st.markdown(f"**{i + 1} · {s.candidate.name}** — {s.composite:.0f}/100")
+
+            # Zoning badge (only shown when zoning data is loaded)
+            if s.zoning:
+                f_val = s.zoning.feasibility
+                color = {"permitido": "#2d7d2d", "restrito": "#b36a00",
+                         "não permitido": "#b30000"}.get(f_val, "#555")
+                st.markdown(
+                    f'<span style="background:{color};color:white;padding:2px 10px;'
+                    f'border-radius:10px;font-size:.8rem;font-weight:500">'
+                    f'🏙 {s.zoning.zone_code} · {f_val}</span>',
+                    unsafe_allow_html=True)
+                st.caption(f"{s.zoning.zone_name} — {ZONING_DISCLAIMER}")
+
             st.progress(min(1.0, s.signals.footfall / 100), text=f"Fluxo {s.signals.footfall:.0f}")
             st.progress(min(1.0, s.signals.demographics / 100), text=f"Demografia {s.signals.demographics:.0f}")
             st.progress(min(1.0, s.signals.competition / 100),
