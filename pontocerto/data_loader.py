@@ -23,7 +23,8 @@ def load_candidates(path: str | Path) -> list[Candidate]:
 
 def _read(path: Path) -> gpd.GeoDataFrame:
     gdf = gpd.read_parquet(path)
-    return gdf.to_crs(METRIC_CRS) if gdf.crs and str(gdf.crs) != METRIC_CRS else gdf
+    from pyproj import CRS as _CRS
+    return gdf.to_crs(METRIC_CRS) if gdf.crs and not gdf.crs.equals(_CRS(METRIC_CRS)) else gdf
 
 
 def load_dataset(cache_dir: str | Path) -> Dataset:
